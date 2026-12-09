@@ -1,0 +1,436 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<title>Мой справочник МИС</title>
+<script src="https://cdn.sheetjs.com/xlsx-0.20.2/package/dist/xlsx.full.min.js"></script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Segoe UI',Arial,sans-serif;background:#f2f4f8;color:#223}
+header{background:#24405f;color:#fff;padding:14px 28px;display:flex;align-items:center;gap:30px;box-shadow:0 2px 8px rgba(20,40,80,.25)}
+header h1{font-size:19px;font-weight:600;letter-spacing:.3px}
+nav a{color:#cfe0f5;text-decoration:none;font-size:14px;padding:7px 14px;border-radius:7px;cursor:pointer}
+nav a.active{background:#3d5f8f;color:#fff}
+nav a:hover{background:#33517b}
+.wrap{max-width:1100px;margin:0 auto;padding:22px 24px}
+h2{font-size:18px;margin-bottom:4px}
+.sub{color:#667;font-size:13px;margin-bottom:16px}
+.filebox{background:#fff;border:1px dashed #9ab;border-radius:10px;padding:16px;margin-bottom:18px;font-size:14px}
+.filebox.loaded{border-style:solid;border-color:#4a9;background:#f2fbf6}
+button{cursor:pointer;font-family:inherit}
+.toolbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:14px}
+.search{flex:1;min-width:240px;padding:9px 12px;border:1px solid #bbc;border-radius:8px;font-size:14px}
+.btn{background:#24405f;color:#fff;border:none;border-radius:8px;padding:9px 14px;font-size:14px}
+.btn.sec{background:#fff;color:#24405f;border:1px solid #9ab}
+.btn.small{padding:4px 10px;font-size:12px;border-radius:6px}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px;margin-bottom:18px}
+.card{background:#fff;border:1px solid #ccd3dc;border-radius:12px;padding:18px 16px;text-align:left;transition:.15s;font-size:14px}
+.card:hover{border-color:#3d5f8f;box-shadow:0 4px 14px rgba(30,60,120,.14);transform:translateY(-2px)}
+.card .t{font-size:16px;font-weight:600;margin-bottom:6px}
+.card .n{font-size:12px;color:#567}
+.crumb{font-size:13px;color:#556;margin-bottom:10px}
+.crumb b{color:#24405f}
+.panel{background:#fff;border:1px solid #d5dae2;border-radius:10px;overflow:hidden;margin-bottom:14px}
+.panel h3{font-size:14px;padding:10px 14px;background:#f7f9fc;border-bottom:1px solid #e4e8ee}
+.group{border-bottom:1px solid #eef1f5}
+.ghead{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px 16px;cursor:pointer;background:#fbfcfe}
+.ghead:hover{background:#f2f6fb}
+.ghead .name{font-weight:600;font-size:14px}
+.ghead .cnt{font-size:12px;color:#678;white-space:nowrap}
+.gbody{display:none;border-top:1px solid #f0f2f6}
+.group.open .gbody{display:block}
+.ghead .arr{transition:.15s;font-size:11px;color:#889}
+.group.open .ghead .arr{transform:rotate(90deg)}
+.subname{padding:8px 16px 4px 30px;font-size:12px;color:#456;font-weight:600;background:#fcfdff}
+.defect{border-top:1px solid #f2f4f8}
+.dhead{padding:9px 16px 9px 30px;cursor:pointer;display:flex;gap:10px;align-items:baseline}
+.dhead:hover{background:#fafbfd}
+.dhead .idx{font-size:12px;color:#3d5f8f;min-width:50px;white-space:nowrap}
+.dhead .nm{font-size:14px}
+.dhead .arr2{margin-left:auto;font-size:11px;color:#889;transition:.15s}
+.defect.open .arr2{transform:rotate(90deg)}
+.variants{display:none;padding:0 16px 12px 30px}
+.defect.open .variants{display:block}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th{background:#f2f5f9;text-align:left;padding:6px 8px;border:1px solid #e2e6ec;font-weight:600}
+td{padding:6px 8px;border:1px solid #e8ebf0;vertical-align:top}
+mark{background:#ffe58a;padding:0 2px;border-radius:2px}
+.empty{color:#789;font-size:14px;padding:18px;text-align:center}
+.searchline{padding:9px 14px;border-bottom:1px solid #f0f2f6;cursor:pointer;font-size:13px}
+.searchline:hover{background:#f2f6fb}
+.searchline .path{color:#789;font-size:11px}
+.modal{position:fixed;inset:0;background:rgba(20,30,50,.45);display:none;align-items:center;justify-content:center;z-index:50}
+.modal.show{display:flex}
+.mbox{background:#fff;border-radius:12px;padding:20px;width:470px;max-width:94vw}
+.mbox h3{margin-bottom:10px;font-size:16px}
+.mbox label{display:block;font-size:13px;margin:10px 0 4px;color:#456}
+.mbox select,.mbox input{width:100%;padding:8px 10px;border:1px solid #bbc;border-radius:8px;font-size:14px}
+.mbox .rec{margin-top:10px;font-size:12px;color:#4a7;padding:8px 10px;background:#f2fbf6;border:1px solid #cde;border-radius:8px}
+.mbox .row{display:flex;gap:10px;justify-content:flex-end;margin-top:16px}
+@media(max-width:800px){.cards{grid-template-columns:1fr 1fr}}
+</style>
+</head>
+<body>
+<header>
+  <h1>Мой справочник МИС</h1>
+  <nav>
+    <a class="active" data-tab="structures">Сооружения</a>
+    <a data-tab="work">Работа</a>
+    <a data-tab="screen">Экран</a>
+    <a data-tab="defects">Дефекты</a>
+  </nav>
+</header>
+
+<!-- ======================= СООРУЖЕНИЯ ======================= -->
+<div class="wrap" id="tab-structures">
+  <div id="stLoad">
+    <h2>Сооружения</h2>
+    <div class="sub">Дефектная ведомость по классификатору. Загрузите файл — форма возьмёт первый лист, независимо от его названия.</div>
+    <div class="filebox" id="filebox">
+      <b>Классификатор не загружен.</b> Выберите файл классификатора (например, «Классификатор МОСТ.xlsx»).
+      <div style="margin-top:8px"><input type="file" id="file" accept=".xlsx"></div>
+    </div>
+  </div>
+
+  <div id="stApp" style="display:none">
+    <div class="toolbar">
+      <input class="search" id="search" placeholder="Поиск: индекс, дефект, параметр, группа…" oninput="onSearch()">
+      <span style="font-size:13px;color:#556">Опор: <input id="nOp" type="number" value="1" min="0" max="50" style="width:50px;padding:4px;border:1px solid #bbc;border-radius:6px" onchange="renderCards()"> Пролетных: <input id="nPs" type="number" value="1" min="1" max="50" style="width:50px;padding:4px;border:1px solid #bbc;border-radius:6px" onchange="renderCards()"></span>
+      <button class="btn sec" onclick="switchTab('defects')">Ведомость (<span id="vcount">0</span>)</button>
+    </div>
+
+    <div id="screenCards">
+      <h2>Элементы сооружения</h2>
+      <div class="sub">Выберите элемент — откроются только его неисправности из классификатора.</div>
+      <div class="cards" id="cards"></div>
+    </div>
+
+    <div id="screenList" style="display:none">
+      <div class="crumb" id="crumb"></div>
+      <div class="panel"><h3 id="listTitle"></h3><div id="list"></div></div>
+      <button class="btn sec" onclick="backToCards()">← К элементам сооружения</button>
+    </div>
+
+    <div class="panel" id="searchResults" style="display:none;margin-top:14px"></div>
+  </div>
+</div>
+
+<!-- ======================= РАБОТА / ЭКРАН ======================= -->
+<div class="wrap" id="tab-work" style="display:none"><div class="empty">Раздел «Работа»</div></div>
+<div class="wrap" id="tab-screen" style="display:none"><div class="empty">Раздел «Экран»</div></div>
+
+<!-- ======================= ДЕФЕКТЫ (ведомость) ======================= -->
+<div class="wrap" id="tab-defects" style="display:none">
+  <div class="panel">
+    <h3 style="display:flex;justify-content:space-between;align-items:center">Дефектная ведомость
+      <span><button class="btn small" onclick="exportVedomost()">Выгрузить в Excel</button>
+      <button class="btn small sec" onclick="clearVedomost()">Очистить</button></span></h3>
+    <div id="vedomost"></div>
+  </div>
+</div>
+
+<!-- ======================= МОДАЛЬНОЕ ОКНО ======================= -->
+<div class="modal" id="modal">
+  <div class="mbox">
+    <h3>Добавление в ведомость</h3>
+    <div id="mInfo" style="font-size:13px;color:#456"></div>
+    <label>Конструктив (элемент сооружения)</label>
+    <select id="mElem"></select>
+    <label>Фактическое значение / характеристика</label>
+    <input id="mVal" placeholder="например: 0,98">
+    <label>Комментарий</label>
+    <input id="mComm" placeholder="необязательно — при пустом подставится рекомендация по оценке">
+    <div class="rec" id="mRec"></div>
+    <div class="row">
+      <button class="btn sec" onclick="closeModal()">Отмена</button>
+      <button class="btn" onclick="doAdd()">Добавить</button>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ================== КЛАССИФИКАТОР ==================
+   Лист берётся первый в файле, имя не проверяется.
+   Данные: со 2-й строки (A=группа, B=индекс, C=дефект, D=параметр,
+   E=ед., F=от, G=до, H..L = Б Д Р Г С).
+   Скелет дерева: столбцы O (родитель), P (ключ), Q (имя). */
+
+var CATS = [
+  { id:'mp', label:'Мостовое полотно', prefixes:['Пролетное строение. Мостовое полотно','Пролетное строение. Несущие конструкции мостового полотна','Опора. Мостовое полотно'] },
+  { id:'ps', label:'Пролетное строение', prefixes:['Пролетное строение.','Деформационный шов.'] },
+  { id:'op', label:'Опора', prefixes:['Опора.'] },
+  { id:'eo', label:'Эксплуатационные обустройства', prefixes:['Эксплуатационные обустройства','Коммуникации','Ледорезы','Удерживающие и регуляционные конструкции','Укрепления откосов','Сход пешеходный','Антисейсмические обустройства','Подход','Пересекаемое препятствие','Железнодорожный мост','Габариты приближения'] }
+];
+
+var NODES = {}, ROOTS = [], GROUPROWS = {}, ALL = [];
+var VED = JSON.parse(localStorage.getItem('mvedomost') || '[]');
+var curCat = null, curElemName = '', selQuery = '';
+var pending = null, VIDX = [];
+
+function catOf(g){
+  for (var i=0;i<CATS.length;i++)
+    for (var j=0;j<CATS[i].prefixes.length;j++){
+      var p = CATS[i].prefixes[j];
+      if (g===p || g.indexOf(p+'. ')===0) return CATS[i].id;
+    }
+  return 'eo';
+}
+
+/* ---------- дерево групп ---------- */
+function buildSkeleton(aoa){
+  var seen = {};
+  ROOTS = [];
+  for (var r=0;r<aoa.length;r++){
+    var row = aoa[r]||[];
+    var o = String(row[14]==null?'':row[14]).trim();
+    var k = String(row[15]==null?'':row[15]).trim();
+    var n = String(row[16]==null?'':row[16]).trim();
+    if (!k || seen[k]) continue;
+    seen[k]=1;
+    NODES[k] = { key:k, name:n||k, children:[], parent:o };
+  }
+  for (var key in NODES){
+    var par = NODES[key].parent;
+    if (par && NODES[par]) NODES[par].children.push(NODES[key]);
+    else ROOTS.push(NODES[key]);
+  }
+}
+function attachGroup(g){
+  var best=null;
+  for (var k in NODES){ if (g===k || g.indexOf(k+'. ')===0){ if(!best||k.length>best.length) best=k; } }
+  var parent = best?NODES[best]:null;
+  var rest = best? g.slice(best.length).replace(/^\. /,'') : g;
+  var segs = rest? rest.split('. ') : [];
+  var path = best||'';
+  segs.forEach(function(seg){
+    path = path? path+'. '+seg : seg;
+    if (!NODES[path]){
+      NODES[path] = { key:path, name:seg, children:[], parent: parent?parent.key:'' };
+      if (parent) parent.children.push(NODES[path]); else ROOTS.push(NODES[path]);
+    }
+    parent = NODES[path];
+  });
+}
+function rowsFor(node, cat){
+  var own = (GROUPROWS[node.key]||[]).filter(function(r){ return catOf(r.group)===cat; });
+  node.children.forEach(function(c){ own = own.concat(rowsFor(c,cat)); });
+  return own;
+}
+
+/* ---------- загрузка файла: ПЕРВЫЙ лист, имя не важно ---------- */
+document.getElementById('file').addEventListener('change', function(e){
+  var f = e.target.files[0]; if(!f) return;
+  var fr = new FileReader();
+  fr.onload = function(ev){
+    var wb = XLSX.read(new Uint8Array(ev.target.result), {type:'array'});
+    var ws = wb.Sheets[wb.SheetNames[0]];                       // единственный/первый лист
+    var aoa = XLSX.utils.sheet_to_json(ws, {header:1, defval:''});
+    NODES={}; buildSkeleton(aoa);
+    GROUPROWS={}; ALL=[];
+    for (var r=2;r<aoa.length;r++){
+      var row = aoa[r]||[];
+      var g = String(row[0]||'').trim();
+      if (!g || g==='Группа параметров') continue;
+      if (!GROUPROWS[g]) { GROUPROWS[g]=[]; attachGroup(g); }
+      var rec = { group:g,
+        index:String(row[1]||'').trim(),
+        defect:String(row[2]||'').trim(),
+        param:String(row[3]||'').trim(),
+        unit:String(row[4]||'').trim(),
+        from:row[5], to:row[6],
+        scores:[7,8,9,10,11].map(function(i){ return row[i]===''?'':String(row[i]); }) };
+      if (!rec.defect) continue;
+      GROUPROWS[g].push(rec); ALL.push(rec);
+    }
+    document.getElementById('stLoad').style.display='none';
+    document.getElementById('stApp').style.display='block';
+    document.getElementById('filebox').classList.add('loaded');
+    document.getElementById('filebox').innerHTML = '<b>Классификатор загружен:</b> '+f.name+' · дефектов: '+ALL.length;
+    renderCards(); renderVedomost();
+  };
+  fr.readAsArrayBuffer(f);
+});
+
+/* ---------- конструктивы ---------- */
+function elementNames(){
+  var nOp=Math.max(0,parseInt(document.getElementById('nOp').value)||0);
+  var nPs=Math.max(1,parseInt(document.getElementById('nPs').value)||1);
+  var arr=['Мостовое полотно'];
+  for (var i=0;i<nOp;i++) arr.push('Опора '+i);
+  for (var j=1;j<=nPs;j++) arr.push('Пролетное строение '+j+' и опорные части');
+  arr.push('Эксплуатационные обустройства');
+  return arr;
+}
+function catCount(id){
+  var n=0; ALL.forEach(function(r){ if(catOf(r.group)===id) n++; }); return n;
+}
+function renderCards(){
+  var c=document.getElementById('cards'); c.innerHTML='';
+  var els = elementNames();
+  els.forEach(function(name){
+    var cid = name.indexOf('Опора')===0?'op' : name.indexOf('Пролетное')===0?'ps' : name==='Мостовое полотно'?'mp' : 'eo';
+    var b=document.createElement('button'); b.className='card';
+    b.innerHTML='<div class="t">'+name+'</div><div class="n">Неисправностей: '+catCount(cid)+'</div>';
+    b.onclick=function(){ openElement(cid,name); };
+    c.appendChild(b);
+  });
+}
+
+/* ---------- просмотр дефектов элемента ---------- */
+function hl(t,q){
+  t=String(t);
+  if(!q) return t.replace(/&/g,'&amp;').replace(/</g,'&lt;');
+  var safe=t.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  return safe.replace(new RegExp('('+String(q).replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+')','gi'),'<mark>$1</mark>');
+}
+function openElement(cid,name){
+  curCat=cid; curElemName=name;
+  document.getElementById('screenCards').style.display='none';
+  document.getElementById('screenList').style.display='block';
+  document.getElementById('searchResults').style.display='none';
+  document.getElementById('listTitle').textContent=name;
+  renderList('');
+}
+function backToCards(){
+  document.getElementById('screenCards').style.display='block';
+  document.getElementById('screenList').style.display='none';
+}
+function renderList(q){
+  selQuery=q;
+  var html='';
+  function nodeHtml(node,depth){
+    var rows=rowsFor(node,curCat);
+    if(!rows.length) return '';
+    var kids=node.children.filter(function(c){ return rowsFor(c,curCat).length; });
+    var openCls = q? ' open' : '';
+    var s='<div class="group'+openCls+'"><div class="ghead" data-g="'+node.key+'">'+
+      '<span class="name">'+(depth?'&nbsp;&nbsp;':'')+hl(node.name,q)+'</span>'+
+      '<span class="cnt">дефектов: '+rows.length+'</span><span class="arr">▶</span></div><div class="gbody">';
+    if(kids.length){
+      kids.forEach(function(c){ s+=nodeHtml(c,depth+1); });
+    }
+    s+=defectsHtml(rows,q)+'</div></div>';
+    return s;
+  }
+  ROOTS.forEach(function(r){ html+=nodeHtml(r,0); });
+  var box=document.getElementById('list');
+  box.innerHTML = html || '<div class="empty">Ничего не найдено'+(q?' по «'+q+'»':'')+'</div>';
+  box.querySelectorAll('.ghead').forEach(function(h){
+    h.onclick=function(){ h.parentNode.classList.toggle('open'); };
+  });
+}
+function defectsHtml(rows,q){
+  var by={};
+  rows.forEach(function(r){ var k=r.index+'|'+r.defect; (by[k]=by[k]||{index:r.index,defect:r.defect,variants:[]}).variants.push(r); });
+  var out='';
+  Object.keys(by).forEach(function(k){
+    var d=by[k], vid=VIDX.length;
+    VID = VIDX.push(d.variants)-1; // индекс набора вариантов
+    out+='<div class="defect"><div class="dhead"><span class="idx">'+hl(d.index,q)+'</span><span class="nm">'+hl(d.defect,q)+
+      '</span><span class="arr2">▶</span></div><div class="variants"><table>'+
+      '<tr><th>Наименование параметра</th><th>Ед. изм.</th><th>От</th><th>До</th><th>Б</th><th>Д</th><th>Р</th><th>Г</th><th>С</th><th></th></tr>';
+    d.variants.forEach(function(v,vi){
+      out+='<tr><td>'+hl(v.param,q)+'</td><td>'+v.unit+'</td><td>'+(v.from===''?'':String(v.from))+'</td><td>'+(v.to===''?'':String(v.to))+
+        '</td><td>'+v.scores.join('</td><td>')+'</td>'+
+        '<td><button class="btn small" onclick="openAdd('+vid+','+vi+')">+ Добавить</button></td></tr>';
+    });
+    out+='</table></div></div>';
+  });
+  return out;
+}
+
+/* ---------- глобальный поиск ---------- */
+function onSearch(){
+  var q=document.getElementById('search').value.trim();
+  var box=document.getElementById('searchResults');
+  if(q.length<2){ box.style.display='none'; return; }
+  var ql=q.toLowerCase(), hits=[];
+  ALL.forEach(function(r){
+    if((r.index+' '+r.defect+' '+r.param+' '+r.group).toLowerCase().indexOf(ql)>=0) hits.push(r);
+  });
+  box.style.display='block';
+  if(!hits.length){ box.innerHTML='<div class="empty">Ничего не найдено по «'+q+'»</div>'; return; }
+  var rows=hits.slice(0,200).map(function(r){
+    var cid=catOf(r.group);
+    var cname=CATS.filter(function(c){return c.id===cid;})[0].label;
+    return '<div class="searchline" onclick="openElement(\''+cid+'\',\''+cname+'\');renderList(\''+q.replace(/'/g,'')+'\')">'+
+      '<div><b>'+hl(r.index,q)+'</b> '+hl(r.defect,q)+' — '+hl(r.param,q)+'</div><div class="path">'+r.group+'</div></div>';
+  }).join('');
+  box.innerHTML='<h3>Найдено: '+hits.length+'</h3>'+rows;
+}
+
+/* ---------- добавление в ведомость ---------- */
+function openAdd(vid,vi){
+  pending=VIDX[vid][vi];
+  document.getElementById('mInfo').innerHTML='<b>'+pending.index+'.</b> '+pending.defect+'<br>'+pending.param+(pending.unit?' ('+pending.unit+')':'');
+  var sel=document.getElementById('mElem');
+  var els=elementNames();
+  sel.innerHTML=els.map(function(n){return '<option>'+n+'</option>';}).join('');
+  if(els.indexOf(curElemName)>=0) sel.value=curElemName;
+  document.getElementById('mVal').value='';
+  document.getElementById('mComm').value='';
+  document.getElementById('mRec').innerHTML='Рекомендация по оценке «Р» ('+pending.scores[2]+'): '+recText(pending.scores[2]);
+  document.getElementById('modal').classList.add('show');
+}
+function recText(v){
+  switch(String(v)){
+    case '0': return 'Наблюдение / устранение не требуется';
+    case '1': return 'Согласно плану ремонта';
+    case '2': return 'До следующего планового обследования';
+    case '3': return 'До следующего периодического осмотра';
+    case '4': return 'В минимально возможные сроки';
+    default: return '—';
+  }
+}
+function closeModal(){ document.getElementById('modal').classList.remove('show'); }
+function doAdd(){
+  VED.push({ elem:document.getElementById('mElem').value,
+    index:pending.index, defect:pending.defect, param:pending.param, unit:pending.unit,
+    scores:pending.scores, val:document.getElementById('mVal').value.trim(),
+    comm:document.getElementById('mComm').value.trim()||recText(pending.scores[2]) });
+  localStorage.setItem('mvedomost',JSON.stringify(VED));
+  closeModal(); renderVedomost();
+}
+function delRow(i){ VED.splice(i,1); localStorage.setItem('mvedomost',JSON.stringify(VED)); renderVedomost(); }
+function clearVedomost(){
+  if(!VED.length) return;
+  if(confirm('Удалить все записи ведомости?')){ VED=[]; localStorage.setItem('mvedomost','[]'); renderVedomost(); }
+}
+function renderVedomost(){
+  document.getElementById('vcount').textContent=VED.length;
+  var box=document.getElementById('vedomost');
+  if(!VED.length){ box.innerHTML='<div class="empty">Записей пока нет. В разделе «Сооружения» выберите элемент, раскройте дефект и нажмите «+ Добавить».</div>'; return; }
+  var rows=VED.map(function(v,i){
+    return '<tr><td>'+(i+1)+'</td><td>'+v.elem+'</td><td>'+v.index+'</td><td>'+v.defect+'</td><td>'+v.param+'</td>'+
+      '<td>'+v.scores.join('</td><td>')+'</td><td>'+(v.val||'')+'</td><td>'+(v.comm||'')+'</td>'+
+      '<td><button class="btn small sec" onclick="delRow('+i+')">✕</button></td></tr>';
+  }).join('');
+  box.innerHTML='<div style="overflow:auto"><table><tr><th>№</th><th>Конструктив</th><th>Индекс</th><th>Дефект</th><th>Параметр</th><th>Б</th><th>Д</th><th>Р</th><th>Г</th><th>С</th><th>Значение</th><th>Комментарий / рекомендация</th><th></th></tr>'+rows+'</table></div>';
+}
+function exportVedomost(){
+  if(!VED.length){ alert('Ведомость пуста'); return; }
+  var data=[['№','Конструктив','Индекс','Дефект','Параметр','Ед. изм.','От','До','Б','Д','Р','Г','С','Значение','Комментарий / рекомендация']];
+  VED.forEach(function(v,i){
+    data.push([i+1,v.elem,v.index,v.defect,v.param,v.unit,
+      v.scores.length?v.scores[0]:'',v.scores[1],v.scores[2],v.scores[3],v.scores[4]].concat([v.val,v.comm]));
+  });
+  var ws=XLSX.utils.aoa_to_sheet(data), wb2=XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb2,ws,'Дефектная ведомость');
+  XLSX.writeFile(wb2,'Дефектная ведомость.xlsx');
+}
+
+/* ---------- вкладки ---------- */
+function switchTab(t){
+  document.querySelectorAll('nav a').forEach(function(x){ x.classList.toggle('active',x.dataset.tab===t); });
+  ['structures','work','screen','defects'].forEach(function(k){
+    document.getElementById('tab-'+k).style.display=(k===t)?'block':'none';
+  });
+}
+document.querySelectorAll('nav a').forEach(function(a){
+  a.addEventListener('click',function(e){ e.preventDefault(); switchTab(a.dataset.tab); });
+});
+
+renderVedomost();
+</script>
+</body>
+</html>
